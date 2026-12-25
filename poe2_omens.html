@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POE2 預兆價格表</title>
+<style>
+  :root { --bg:#14110e; --panel:#1e1a15; --line:#3a3228; --text:#e8dfd0; --dim:#9a8f7e; --gold:#d9a94a; --ok:#7fcf7a; --hot:#ff8a5c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Microsoft JhengHei","PingFang TC",sans-serif; }
+  header, main { max-width:760px; margin:0 auto; padding:0 16px; }
+  header { padding-top:18px; }
+  h1 { font-size:22px; margin:0 0 4px; color:var(--gold); }
+  .sub { color:var(--dim); font-size:13px; }
+  .bar { color:var(--dim); font-size:13px; margin:12px 2px 8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .bar b { color:var(--text); font-weight:normal; }
+  button, input { background:#17130f; border:1px solid var(--line); border-radius:6px; color:var(--text); padding:5px 12px; font-size:13px; }
+  button { color:var(--dim); cursor:pointer; }
+  input { flex:1; min-width:140px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { padding:7px 10px; text-align:left; border-bottom:1px solid var(--line); }
+  th { color:var(--gold); font-size:13px; font-weight:normal; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  tr.t1 td:first-child { color:var(--hot); font-weight:bold; }
+  tr.t2 td:first-child { color:var(--ok); }
+  tr.t4 td { color:var(--dim); }
+  .grp td { background:#17130f; color:var(--gold); font-size:13px; padding:5px 10px; }
+  .few { color:var(--dim); font-size:12px; }
+  .note { color:var(--dim); font-size:12px; margin:12px 2px 50px; }
+  a { color:var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>POE2 預兆價格表</h1>
+  <div class="sub">祭祀商店裡看到的「…之兆」值多少，由高到低。台服 瓦爾克拉斯征服者。　<a href="poe2_runes.html">符形組合查詢</a></div>
+</header>
+<main>
+  <div class="bar"><span>成交價：<b id="ptime">讀取中…</b></span><button id="reload">重新整理價格</button><input id="q" placeholder="輸入名稱找，例如 抹除"></div>
+  <table><thead><tr><th>名稱</th><th class="num">成交價</th><th class="num">約等於(崇高石)</th><th class="num">24 小時成交</th></tr></thead><tbody id="tb"><tr><td colspan="4">讀取中…</td></tr></tbody></table>
+  <div class="note">
+    價格是 poe2db 的 24 小時成交價，約每小時自動更新一次；開著這頁不關的話每 10 分鐘會自己再讀一次。<br>
+    這是過去 24 小時的平均，不是現在的掛單價；正在大漲大跌的會慢半拍，實際買賣以遊戲裡通貨交換所為準。成交筆數少(標「筆數少」)的價格不準。<br>
+    分級只是照價格分：紅色＝2 神聖石以上，看到就買，貢禮不夠就推遲；綠色＝40 崇高石以上，貢禮夠就買；白色＝有剩再拿；灰色＝不用買。<br>
+    下面另外列了祭祀會拿到的幾樣東西(覲見國王、國王首級、闇影呼喚)。
+  </div>
+</main>
+<script>
+'use strict';
+const UNIT = { exalted:'崇高石', chaos:'混沌石', divine:'神聖石' };
+const EXTRA = ['覲見國王','國王首級','闇影呼喚'];
+let P = null, DV = 500, CH = 25;
+const el = id => document.getElementById(id);
+const fmt = v => v >= 100 ? Math.round(v).toLocaleString() : (Math.round(v*100)/100).toString();
+const vol = s => parseInt(String(s||'0').replace(/,/g,''),10) || 0;
+function exv(e){ return e[0] * (e[1]==='divine' ? DV : e[1]==='chaos' ? CH : 1); }
+function draw(){
+  if (!P) return;
+  const q = el('q').value.trim();
+  const rows = Object.keys(P.e).filter(k => k.endsWith('之兆') && (!q || k.includes(q))).map(k => ({k, e:P.e[k], x:exv(P.e[k])})).sort((a,b)=> b.x - a.x);
+  const tier = x => x >= 2*DV ? 1 : x >= 40 ? 2 : x >= 15 ? 3 : 4;
+  const names = {1:'看到就買，買不起就推遲', 2:'貢禮夠就買', 3:'有剩再拿', 4:'不用買'};
+  const tr = r => `<tr class="t${tier(r.x)}"><td>${r.k}</td><td class="num">${fmt(r.e[0])} ${UNIT[r.e[1]]}</td><td class="num">${fmt(r.x)}</td><td class="num">${r.e[2]||'—'} 筆${vol(r.e[2]) < 20 ? ' <span class="few">筆數少</span>' : ''}</td></tr>`;
+  let h = '', last = 0;
+  rows.forEach(r => { const t = tier(r.x); if (t !== last){ h += `<tr class="grp"><td colspan="4">${names[t]}</td></tr>`; last = t; } h += tr(r); });
+  const ex = EXTRA.filter(k => P.e[k] && (!q || k.includes(q))).map(k => ({k, e:P.e[k], x:exv(P.e[k])}));
+  if (ex.length) h += '<tr class="grp"><td colspan="4">祭祀的其他東西</td></tr>' + ex.map(tr).join('');
+  el('tb').innerHTML = h || '<tr><td colspan="4">沒有符合的</td></tr>';
+}
+async function load(){
+  const t = el('ptime'), b = el('reload'); b.disabled = true;
+  try {
+    const r = await fetch('poe2_prices.json?t=' + Date.now(), { cache:'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    P = await r.json();
+    const e1 = P.e['崇高石'], c1 = P.e['混沌石'];
+    if (e1 && e1[1]==='divine' && e1[0] > 0){ DV = 1/e1[0]; if (c1 && c1[1]==='divine') CH = c1[0]*DV; }
+    t.textContent = P.t + ' 更新(1 神聖石 ≈ ' + Math.round(DV) + ' 崇高石)';
+    draw();
+  } catch (err) { t.textContent = '讀不到價格，請稍後再按一次'; }
+  b.disabled = false;
+}
+el('reload').addEventListener('click', load);
+el('q').addEventListener('input', draw);
+load(); setInterval(load, 10*60*1000);
+</script>
+</body>
+</html>
