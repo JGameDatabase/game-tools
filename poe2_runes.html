@@ -48,6 +48,9 @@
   .tag { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--dim); margin-left:6px; }
   .tag.ok { border-color:var(--ok); color:var(--ok); }
   .note { color:var(--dim); font-size:12px; margin-top:10px; }
+  .pricebar { color:var(--dim); font-size:13px; margin:14px 2px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .pricebar b { color:var(--text); font-weight:normal; }
+  .pricebar .sep { opacity:.5; }
   .shotlist .rec { background:#1d2a1b; padding:8px 6px; }
   .noimg img { display:none; }
   @media (max-width:600px) { .rec .price { width:100%; border-right:none; padding-right:0; } }
@@ -78,12 +81,13 @@
       <label class="chip" id="onlyfull">只看拼得出來的</label>
     </div>
   </section>
+  <div class="pricebar" id="pricebar"><span>成交價：<b id="ptime">讀取中…</b></span><button id="preload">重新整理價格</button><span class="sep">｜</span><span>掛單價：2026-12-25 10:03 查(不會自動更新)</span></div>
   <div class="count" id="count"></div>
   <section id="list" style="padding:4px 14px"></section>
   <div class="note">
     資料來源：poe2db.tw「符形組合」頁，2026-12-25 整理，共 324 種。<br>
     每列左邊兩個價格都是「整組獎勵」的價格(數量已乘進去)，幣別照原樣顯示、沒有換算成別種：<br>
-    「掛單」＝台服官方市集「大量兌換」裡賣方現在開的最低價(同一項有人用不同幣別掛時，只顯示最便宜的那一筆；2026-12-25 10:03 查)，掛單少的品項可能是亂喊的；「成交」＝poe2db 的 24 小時成交價，括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。兩者都會變動。<br>
+    「掛單」＝台服官方市集「大量兌換」裡賣方現在開的最低價(同一項有人用不同幣別掛時，只顯示最便宜的那一筆；2026-12-25 10:03 查)，掛單少的品項可能是亂喊的；「成交」＝poe2db 的 24 小時成交價(約每小時自動更新一次，更新時間寫在清單上方)，括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。兩者都會變動。<br>
     符形的順序由左到右，跟遊戲裡「符形組合」面板顯示的一樣。排序：拼得出來的在最前面，其次是缺最少的，再來照行情高低。<br>
     等級是區域等級；終局地圖看「70+」和「78+」。
   </div>
@@ -278,6 +282,26 @@ el('onlyfull').addEventListener('click', () => { st.full = !st.full; redraw(); }
 el('clear').addEventListener('click', () => { have.clear(); redraw(); });
 el('q').addEventListener('input', e => { st.q = e.target.value; drawList(); });
 redraw();
+
+// 成交價：讀同一個網站上的 poe2_prices.json(GitHub 每小時自動更新)。讀不到就用網頁裡原本那份。
+const nrm = s => s.replace(/[\s（）()]/g, '');
+async function loadPrices(){
+  const t = el('ptime'), btn = el('preload');
+  btn.disabled = true; t.textContent = '讀取中…';
+  try {
+    const r = await fetch('poe2_prices.json?t=' + Date.now(), { cache:'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const P = await r.json(); let n = 0;
+    DATA.R.forEach(x => { const e = P.e[nrm(x.n)]; if (e){ x.p = e[0] * x.x; x.u = e[1]; x.v = e[2]; n++; } });
+    t.textContent = P.t + ' 更新';
+    drawList(); drawShot();
+  } catch (err) {
+    t.textContent = '讀不到最新價格，顯示的是舊的';
+  }
+  btn.disabled = false;
+}
+el('preload').addEventListener('click', loadPrices);
+loadPrices();
 </script>
 </body>
 </html>

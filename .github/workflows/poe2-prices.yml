@@ -1,0 +1,37 @@
+name: POE2 成交價自動更新
+
+on:
+  schedule:
+    - cron: '17 * * * *'        # 每小時第 17 分(GitHub 可能晚幾分鐘)
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/poe2_prices.py'
+      - '.github/workflows/poe2-prices.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: poe2-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 抓成交價
+        run: python3 tools/poe2_prices.py poe2_prices.json
+      - name: 有變動才存回去
+        run: |
+          if git diff --quiet -- poe2_prices.json && git ls-files --error-unmatch poe2_prices.json >/dev/null 2>&1; then
+            echo "價格沒變"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add poe2_prices.json
+          git commit -m "自動更新 POE2 成交價"
+          git pull --rebase origin main
+          git push origin HEAD:main
