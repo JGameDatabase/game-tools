@@ -82,13 +82,12 @@
       <label class="chip" id="onlyfull">只看拼得出來的</label>
     </div>
   </section>
-  <div class="pricebar" id="pricebar"><span>成交價：<b id="ptime">讀取中…</b></span><button id="preload">重新整理價格</button><span class="sep">｜</span><span>掛單價：2026-12-25 10:03 查(不會自動更新)</span></div>
+  <div class="pricebar" id="pricebar"><span>成交價：<b id="ptime">讀取中…</b></span><button id="preload">重新整理價格</button></div>
   <div class="count" id="count"></div>
   <section id="list" style="padding:4px 14px"></section>
   <div class="note">
     資料來源：poe2db.tw「符形組合」頁，2026-12-25 整理，共 324 種。<br>
-    每列左邊兩個價格都是「整組獎勵」的價格(數量已乘進去)，幣別照原樣顯示、沒有換算成別種：<br>
-    「掛單」＝台服官方市集「大量兌換」裡賣方現在開的最低價(同一項有人用不同幣別掛時，只顯示最便宜的那一筆；2026-12-25 10:03 查)，掛單少的品項可能是亂喊的；「成交」＝poe2db 的 24 小時成交價(約每小時自動更新一次，更新時間寫在清單上方)，括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。兩者都會變動。<br>
+    每列左邊的「成交」是整組獎勵的價格(數量已乘進去)，來源是 poe2db 的 24 小時成交價，約每小時自動更新一次(更新時間寫在清單上方)；幣別照原樣顯示、沒有換算。括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。<br>
     符形的順序由左到右，跟遊戲裡「符形組合」面板顯示的一樣。排序：拼得出來的在最前面，其次是缺最少的，再來照行情高低。<br>
     等級是區域等級；終局地圖看「70+」和「78+」。
   </div>
@@ -128,7 +127,7 @@ function rowHtml(r,m){
     const seq = r.g.map(g=>`<div class="g ${DATA.G[g].r?'rare':''} ${!have.size?'have':(have.has(g)?'have hit':'')}">${img(g)}<span>${DATA.G[g].n}</span></div>`).join('');
     const trd = r.p == null ? '<span class="no">24 小時內沒有成交</span>' : `${fmt(r.p)} ${UNIT[r.u]||''}` + (r.v ? `<span class="no">（${r.v} 筆）</span>` : '');
     const ask = r.a && Object.keys(r.a).length ? (c=>`${fmt(r.a[c]*r.x)} ${UNIT[c]}`)(Object.keys(r.a).sort((a,b)=>r.a[a]*EX[a]-r.a[b]*EX[b])[0]) : '<span class="no">'+(r.a?'目前沒人掛賣':(r.a===0?'查詢中':'交換所沒有這項'))+'</span>';
-    const price = `<div class="ask"><span class="k">掛單</span>${ask}</div><div class="trd"><span class="k">成交</span>${trd}</div>`;
+    const price = `<div class="trd"><span class="k">成交</span>${trd}</div>`;   // 掛單價 2026-12-25 拿掉：來源是市集網站的玩家掛單，跟遊戲內交換所差很多
     const tag = (inShot(r) ? '<span class="tag shot">截圖有</span>' : '') + (have.size ? (m===0 ? '<span class="tag ok">拼得出來</span>' : `<span class="tag">缺 ${m} 種</span>`) : '');
     return `<div class="rec ${have.size&&m===0?'full':''}"><div class="name"><b>${r.n}</b>${r.x>1?' ×'+r.x:''}${tag}<div class="meta">${r.c}｜區域等級 ${r.l}｜${r.g.length} 個符形</div></div><div class="seq">${seq}</div><div class="price">${price}</div></div>`;
 }
