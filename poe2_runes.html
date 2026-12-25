@@ -80,6 +80,7 @@
     <div class="row" style="margin-top:8px">
       <input type="search" id="q" placeholder="搜尋獎勵名稱，例如：神聖石、爵士、完美">
       <label class="chip" id="onlyfull">只看拼得出來的</label>
+      <label class="chip" id="byprice">照價格由高到低</label>
     </div>
   </section>
   <div class="pricebar" id="pricebar"><span>成交價：<b id="ptime">讀取中…</b></span><button id="preload">重新整理價格</button></div>
@@ -88,7 +89,7 @@
   <div class="note">
     資料來源：poe2db.tw「符形組合」頁，2026-12-25 整理，共 324 種。<br>
     每列左邊的「成交」是整組獎勵的價格(數量已乘進去)，來源是 poe2db 的 24 小時成交價，約每小時自動更新一次(更新時間寫在清單上方)；不到 1 神聖石的換算成崇高石顯示(前面有「約」字，匯率是同一份成交價裡的神聖石對崇高石)，其他照原本的幣別。換算出來的數字跟遊戲裡直接用崇高石換的比率可能差一兩成，以遊戲裡的為準。括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。<br>
-    符形的順序由左到右，跟遊戲裡「符形組合」面板顯示的一樣。排序：拼得出來的在最前面，其次是缺最少的，再來照行情高低。<br>
+    符形的順序由左到右，跟遊戲裡「符形組合」面板顯示的一樣。排序：拼得出來的在最前面，其次是缺最少的，再來照行情高低；按「照價格由高到低」就只照成交價排(篩選和「只看拼得出來的」照樣有效)。<br>
     等級是區域等級；終局地圖看「70+」和「78+」。
   </div>
 </main>
@@ -100,7 +101,7 @@ const UNIT = { exalted:'崇高石', chaos:'混沌石', divine:'神聖石' };
 const LV = ['70+','78+','65-74','30-74','15-16'];
 const CAT = ['通貨','符文','寶石','合金','傳奇'];
 const have = new Set();
-const st = { lv:new Set(['70+','78+']), cat:new Set(CAT), q:'', full:false };
+const st = { lv:new Set(['70+','78+']), cat:new Set(CAT), q:'', full:false, price:false };
 
 function img(k){ return `<img src="${IMG}${k}.webp" alt="" loading="lazy" onerror="this.style.display='none'">`; }
 function el(id){ return document.getElementById(id); }
@@ -113,6 +114,7 @@ function drawChips(){
   el('lv').innerHTML = '<span class="sub">區域等級</span>' + LV.map(v=>`<span class="chip ${st.lv.has(v)?'on':''}" data-lv="${v}">${v}</span>`).join('');
   el('cat').innerHTML = '<span class="sub">獎勵種類</span>' + CAT.map(v=>`<span class="chip ${st.cat.has(v)?'on':''}" data-cat="${v}">${v}</span>`).join('');
   el('onlyfull').classList.toggle('on', st.full);
+  el('byprice').classList.toggle('on', st.price);
 }
 function missing(r){
   // 同一種符形在組合裡出現幾次不管，只看「有沒有這種」
@@ -138,7 +140,8 @@ function drawList(){
   let rows = DATA.R.filter(r => st.lv.has(r.l) && st.cat.has(r.c) && (!q || r.n.includes(q)));
   rows = rows.map(r => ({ r, m: have.size ? missing(r) : 0 }));
   if (st.full && have.size) rows = rows.filter(x => x.m === 0);
-  rows.sort((a,b)=> inShot(b.r) - inShot(a.r) || a.m - b.m || value(b.r) - value(a.r) || a.r.g.length - b.r.g.length);
+  if (st.price) rows.sort((a,b)=> value(b.r) - value(a.r) || a.m - b.m || a.r.g.length - b.r.g.length);     // 篩選後純照成交價排
+  else rows.sort((a,b)=> inShot(b.r) - inShot(a.r) || a.m - b.m || value(b.r) - value(a.r) || a.r.g.length - b.r.g.length);
   el('count').textContent = `共 ${rows.length} 種` + (have.size ? `，其中拼得出來的 ${rows.filter(x=>x.m===0).length} 種` : '');
   el('list').innerHTML = rows.slice(0, 400).map(({r,m}) => rowHtml(r,m)).join('') || '<div class="rec"><div class="name sub">沒有符合的組合</div></div>';
 }
@@ -282,6 +285,7 @@ el('picker').addEventListener('click', e => { const t = e.target.closest('.gl');
 el('lv').addEventListener('click', e => { const v = e.target.dataset.lv; if (!v) return; st.lv.has(v) ? st.lv.delete(v) : st.lv.add(v); redraw(); });
 el('cat').addEventListener('click', e => { const v = e.target.dataset.cat; if (!v) return; st.cat.has(v) ? st.cat.delete(v) : st.cat.add(v); redraw(); });
 el('onlyfull').addEventListener('click', () => { st.full = !st.full; redraw(); });
+el('byprice').addEventListener('click', () => { st.price = !st.price; redraw(); });
 el('clear').addEventListener('click', () => { have.clear(); redraw(); });
 el('q').addEventListener('input', e => { st.q = e.target.value; drawList(); });
 redraw();
