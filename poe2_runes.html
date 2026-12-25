@@ -87,7 +87,7 @@
   <section id="list" style="padding:4px 14px"></section>
   <div class="note">
     資料來源：poe2db.tw「符形組合」頁，2026-12-25 整理，共 324 種。<br>
-    每列左邊的「成交」是整組獎勵的價格(數量已乘進去)，來源是 poe2db 的 24 小時成交價，約每小時自動更新一次(更新時間寫在清單上方)；幣別照原樣顯示、沒有換算。括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。<br>
+    每列左邊的「成交」是整組獎勵的價格(數量已乘進去)，來源是 poe2db 的 24 小時成交價，約每小時自動更新一次(更新時間寫在清單上方)；不到 1 神聖石的換算成崇高石顯示(前面有「約」字，匯率是同一份成交價裡的神聖石對崇高石)，其他照原本的幣別。換算出來的數字跟遊戲裡直接用崇高石換的比率可能差一兩成，以遊戲裡的為準。括號裡是這 24 小時的成交筆數，筆數少(十幾筆以下)的價格不準；沒有括號的是資料站沒給筆數。<br>
     符形的順序由左到右，跟遊戲裡「符形組合」面板顯示的一樣。排序：拼得出來的在最前面，其次是缺最少的，再來照行情高低。<br>
     等級是區域等級；終局地圖看「70+」和「78+」。
   </div>
@@ -125,7 +125,9 @@ function value(r){ return r.p == null ? -1 : r.p * (EX[r.u] || 1); }
 function inShot(r){ return shot && shot.ok.some(x => DATA.R[x.rec] === r) ? 1 : 0; }
 function rowHtml(r,m){
     const seq = r.g.map(g=>`<div class="g ${DATA.G[g].r?'rare':''} ${!have.size?'have':(have.has(g)?'have hit':'')}">${img(g)}<span>${DATA.G[g].n}</span></div>`).join('');
-    const trd = r.p == null ? '<span class="no">24 小時內沒有成交</span>' : `${fmt(r.p)} ${UNIT[r.u]||''}` + (r.v ? `<span class="no">（${r.v} 筆）</span>` : '');
+    // 不到 1 神聖石的改用崇高石顯示(匯率用同一份成交價裡的神聖石:崇高石)，才好跟遊戲裡的交換所對照
+    const small = r.u === 'divine' && r.p < 1, exv = r.p * EX.divine;
+    const trd = r.p == null ? '<span class="no">24 小時內沒有成交</span>' : (small ? `約 ${exv >= 20 ? Math.round(exv) : fmt(exv)} ${UNIT.exalted}` : `${fmt(r.p)} ${UNIT[r.u]||''}`) + (r.v ? `<span class="no">（${r.v} 筆）</span>` : '');
     const ask = r.a && Object.keys(r.a).length ? (c=>`${fmt(r.a[c]*r.x)} ${UNIT[c]}`)(Object.keys(r.a).sort((a,b)=>r.a[a]*EX[a]-r.a[b]*EX[b])[0]) : '<span class="no">'+(r.a?'目前沒人掛賣':(r.a===0?'查詢中':'交換所沒有這項'))+'</span>';
     const price = `<div class="trd"><span class="k">成交</span>${trd}</div>`;   // 掛單價 2026-12-25 拿掉：來源是市集網站的玩家掛單，跟遊戲內交換所差很多
     const tag = (inShot(r) ? '<span class="tag shot">截圖有</span>' : '') + (have.size ? (m===0 ? '<span class="tag ok">拼得出來</span>' : `<span class="tag">缺 ${m} 種</span>`) : '');
@@ -294,7 +296,9 @@ async function loadPrices(){
     if (!r.ok) throw new Error(r.status);
     const P = await r.json(); let n = 0;
     DATA.R.forEach(x => { const e = P.e[nrm(x.n)]; if (e){ x.p = e[0] * x.x; x.u = e[1]; x.v = e[2]; n++; } });
-    t.textContent = P.t + ' 更新';
+    const ex1 = P.e['崇高石'], ch1 = P.e['混沌石'];          // 匯率跟著成交價更新
+    if (ex1 && ex1[1] === 'divine' && ex1[0] > 0) { EX.divine = 1 / ex1[0]; if (ch1 && ch1[1] === 'divine') EX.chaos = ch1[0] * EX.divine; }
+    t.textContent = P.t + ' 更新(1 神聖石 ≈ ' + Math.round(EX.divine) + ' 崇高石)';
     drawList(); drawShot();
   } catch (err) {
     t.textContent = '讀不到最新價格，顯示的是舊的';
