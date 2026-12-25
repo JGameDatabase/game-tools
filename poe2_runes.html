@@ -47,6 +47,7 @@
   .rec.full { background:#1d2a1b; }
   .tag { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--dim); margin-left:6px; }
   .tag.ok { border-color:var(--ok); color:var(--ok); }
+  .tag.shot { border-color:var(--gold); color:var(--gold); }
   .note { color:var(--dim); font-size:12px; margin-top:10px; }
   .pricebar { color:var(--dim); font-size:13px; margin:14px 2px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .pricebar b { color:var(--text); font-weight:normal; }
@@ -122,12 +123,13 @@ function missing(r){
 }
 function fmt(v){ return (Math.round(v*100)/100).toString(); }
 function value(r){ return r.p == null ? -1 : r.p * (EX[r.u] || 1); }
+function inShot(r){ return shot && shot.ok.some(x => DATA.R[x.rec] === r) ? 1 : 0; }
 function rowHtml(r,m){
     const seq = r.g.map(g=>`<div class="g ${DATA.G[g].r?'rare':''} ${!have.size?'have':(have.has(g)?'have hit':'')}">${img(g)}<span>${DATA.G[g].n}</span></div>`).join('');
     const trd = r.p == null ? '<span class="no">24 小時內沒有成交</span>' : `${fmt(r.p)} ${UNIT[r.u]||''}` + (r.v ? `<span class="no">（${r.v} 筆）</span>` : '');
     const ask = r.a && Object.keys(r.a).length ? (c=>`${fmt(r.a[c]*r.x)} ${UNIT[c]}`)(Object.keys(r.a).sort((a,b)=>r.a[a]*EX[a]-r.a[b]*EX[b])[0]) : '<span class="no">'+(r.a?'目前沒人掛賣':(r.a===0?'查詢中':'交換所沒有這項'))+'</span>';
     const price = `<div class="ask"><span class="k">掛單</span>${ask}</div><div class="trd"><span class="k">成交</span>${trd}</div>`;
-    const tag = have.size ? (m===0 ? '<span class="tag ok">拼得出來</span>' : `<span class="tag">缺 ${m} 種</span>`) : '';
+    const tag = (inShot(r) ? '<span class="tag shot">截圖有</span>' : '') + (have.size ? (m===0 ? '<span class="tag ok">拼得出來</span>' : `<span class="tag">缺 ${m} 種</span>`) : '');
     return `<div class="rec ${have.size&&m===0?'full':''}"><div class="name"><b>${r.n}</b>${r.x>1?' ×'+r.x:''}${tag}<div class="meta">${r.c}｜區域等級 ${r.l}｜${r.g.length} 個符形</div></div><div class="seq">${seq}</div><div class="price">${price}</div></div>`;
 }
 function drawList(){
@@ -135,7 +137,7 @@ function drawList(){
   let rows = DATA.R.filter(r => st.lv.has(r.l) && st.cat.has(r.c) && (!q || r.n.includes(q)));
   rows = rows.map(r => ({ r, m: have.size ? missing(r) : 0 }));
   if (st.full && have.size) rows = rows.filter(x => x.m === 0);
-  rows.sort((a,b)=> a.m - b.m || value(b.r) - value(a.r) || a.r.g.length - b.r.g.length);
+  rows.sort((a,b)=> inShot(b.r) - inShot(a.r) || a.m - b.m || value(b.r) - value(a.r) || a.r.g.length - b.r.g.length);
   el('count').textContent = `共 ${rows.length} 種` + (have.size ? `，其中拼得出來的 ${rows.filter(x=>x.m===0).length} 種` : '');
   el('list').innerHTML = rows.slice(0, 400).map(({r,m}) => rowHtml(r,m)).join('') || '<div class="rec"><div class="name sub">沒有符合的組合</div></div>';
 }
@@ -143,8 +145,8 @@ function drawShot(){
   const box = el('shotres');
   if (!shot) { box.innerHTML = ''; return; }
   if (!shot.ok.length) { box.innerHTML = '<div class="note">這張圖認不出符形組合。請截遊戲裡「符形組合」面板的原始大小(不要縮小)，整排符形格子都要截進去。</div>'; return; }
-  const rows = shot.ok.map(x => DATA.R[x.rec]).sort((a,b)=> value(b) - value(a));
-  box.innerHTML = `<div class="count">截圖認出 ${rows.length} 個組合(照成交價由高到低)` + (shot.bad ? `，另有 ${shot.bad} 列不確定、沒列出來` : '') + '</div><div class="shotlist">' + rows.map(r => rowHtml(r,0)).join('') + '</div>';
+  const hid = shot.ok.filter(x => { const r = DATA.R[x.rec]; return !(st.lv.has(r.l) && st.cat.has(r.c)); }).length;
+  box.innerHTML = `<div class="count">截圖認出 ${shot.ok.length} 個組合，已排在下面清單最前面(標「截圖有」)` + (shot.bad ? `；另有 ${shot.bad} 列不確定、沒標` : '') + (hid ? `；其中 ${hid} 個被下面的等級或種類篩選擋住了` : '') + '</div>';
 }
 function redraw(){ drawPicker(); drawChips(); drawList(); drawShot(); }
 
